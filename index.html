@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GreenLearn — Gamified Environmental Education (Demo)</title>
+  <style>
+    :root{
+      --royal-blue: #163ea6; /* deep royal blue */
+      --white: #ffffff;
+      --sunning-gold: #f0b429; /* golden accent */
+      --bg: linear-gradient(180deg,#eaf3ff 0%, #ffffff 40%);
+      --card-shadow: 0 8px 24px rgba(22,62,166,0.12);
+      --radius: 12px;
+    }
+    /* Dark theme vars (toggled) */
+    .dark{ --royal-blue:#0b1440; background: #051029; color:#e6eefb }
+
+    *{box-sizing:border-box;font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    body{margin:0;background:var(--bg);color:#0b2140;min-height:100vh}
+    .app{max-width:1100px;margin:28px auto;padding:18px}
+
+    header{display:flex;align-items:center;gap:12px}
+    .logo{display:flex;align-items:center;gap:10px}
+    .logo .mark{width:48px;height:48px;border-radius:10px;background:var(--royal-blue);display:grid;place-items:center;color:var(--white);font-weight:700;box-shadow:var(--card-shadow)}
+    h1{margin:0;font-size:20px}
+
+    .card{background:var(--white);border-radius:var(--radius);box-shadow:var(--card-shadow);padding:18px;margin-top:18px}
+
+    /* Page sections - single page app */
+    section{display:none}
+    section.active{display:block}
+
+    /* Centered login/signup */
+    .center{display:flex;gap:20px;align-items:center;justify-content:space-between}
+    .left{flex:1;padding:18px}
+    .right{flex:1;display:grid;place-items:center}
+
+    /* Animation area */
+    .scene{width:100%;max-width:480px;position:relative}
+    /* simple decorative world / school / trophy SVG placeholders */
+    .scene svg{width:100%;height:auto}
+
+    .btn{background:var(--royal-blue);color:var(--white);padding:10px 16px;border-radius:10px;border:0;cursor:pointer;font-weight:600}
+    .btn.alt{background:transparent;border:2px solid var(--royal-blue);color:var(--royal-blue)}
+
+    form input, form select{width:100%;padding:10px;margin:8px 0;border-radius:8px;border:1px solid #cbd7f4}
+    .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+    .small{font-size:13px;color:#425c8a}
+
+    /* Steps / progress */
+    .steps{display:flex;gap:10px;margin:12px 0}
+    .steps .dot{width:10px;height:10px;border-radius:50%;background:#cfe0ff}
+    .steps .dot.active{background:var(--sunning-gold)}
+
+    /* Quiz style */
+    .question{font-weight:700;margin-bottom:8px}
+    .options{display:grid;gap:8px}
+    .option{padding:10px;border-radius:8px;border:1px solid #e6eefb;cursor:pointer}
+    .option.selected{border-color:var(--royal-blue);background:#eef4ff}
+
+    /* Leaderboard */
+    .leaderboard table{width:100%;border-collapse:collapse}
+    .leaderboard th, .leaderboard td{padding:10px;text-align:left;border-bottom:1px solid #eef3ff}
+
+    /* Profile image */
+    .avatar{width:88px;height:88px;border-radius:12px;object-fit:cover;border:3px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,0.09)}
+
+    /* badges */
+    .badges{display:flex;gap:8px;flex-wrap:wrap}
+    .badge{background:var(--sunning-gold);padding:6px 10px;border-radius:12px;color:#2b1600;font-weight:700}
+
+    /* plant animation on signup complete */
+    .plant-wrap{display:flex;gap:16px;align-items:flex-end}
+    .plant{width:120px;height:160px;background:linear-gradient(#a6de96,#5fb26f);border-radius:24px;position:relative;overflow:hidden}
+    .sprout{position:absolute;left:50%;bottom:34px;width:8px;height:44px;background:#165d2b;border-radius:6px;transform:translateX(-50%) scaleY(0);transform-origin:bottom center;animation:grow 1.6s ease-out forwards}
+    @keyframes grow{to{transform:translateX(-50%) scaleY(1)}}
+
+    /* small responsive */
+    @media(max-width:880px){.center{flex-direction:column}.right{order:-1}}
+
+    footer{margin-top:22px;text-align:center;color:#4a6aa8;font-size:13px}
+
+    /* settings drawer simple */
+    .settings{position:fixed;right:12px;bottom:12px;background:var(--white);padding:12px;border-radius:12px;box-shadow:var(--card-shadow)}
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header>
+      <div class="logo">
+        <div class="mark">GL</div>
+        <div>
+          <h1>GreenLearn</h1>
+          <div class="small">Gamified Environmental Education — SIH Demo</div>
+        </div>
+      </div>
+      <div style="margin-left:auto;display:flex;gap:10px;align-items:center">
+        <div class="small">Theme</div>
+        <button class="btn alt" id="toggleTheme">Toggle</button>
+      </div>
+    </header>
+
+    <!-- 1. Login / Signup page -->
+    <section id="page1" class="card active">
+      <div class="center">
+        <div class="left">
+          <h2>Welcome to GreenLearn</h2>
+          <p class="small">Learn environment topics through fun quizzes, tasks and compete with peers.</p>
+
+          <div style="margin-top:16px">
+            <button class="btn" id="openSignup">Sign Up</button>
+            <button class="btn alt" id="openLogin">Login</button>
+          </div>
+
+          <div style="margin-top:18px" class="small">Only login or signup shows on this page. After signup you'll see a "Thanks for registration" page and follow-up steps.</div>
+        </div>
+
+        <div class="right scene">
+          <!-- simple SVG decoration representing world, school, trophy -->
+          <svg viewBox="0 0 600 340" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#bfe1ff"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+            </defs>
+            <rect x="0" y="0" width="600" height="340" rx="12" fill="url(#g1)"/>
+            <!-- globe circle -->
+            <g transform="translate(60,40)">
+              <circle cx="80" cy="80" r="60" fill="#9bd5a8" stroke="#2c8b4a" stroke-width="2"/>
+              <text x="80" y="86" text-anchor="middle" font-size="22" fill="#063b1a">WORLD</text>
+            </g>
+            <!-- school icon -->
+            <g transform="translate(220,60)" class="school">
+              <rect x="0" y="40" width="120" height="60" fill="#fff" stroke="#163ea6" stroke-width="3" rx="8"/>
+              <polygon points="0,40 60,8 120,40" fill="#163ea6"/>
+              <text x="60" y="82" text-anchor="middle" font-size="12" fill="#163ea6">SCHOOL</text>
+            </g>
+            <!-- trophy -->
+            <g transform="translate(380,60)" class="trophy">
+              <rect x="30" y="60" width="40" height="22" fill="#f0b429" rx="6"/>
+              <rect x="46" y="82" width="8" height="18" fill="#d28d0e"/>
+              <circle cx="50" cy="48" r="20" fill="#f7d78a" stroke="#d28d0e" stroke-width="3"/>
+              <text x="50" y="52" text-anchor="middle" font-size="10" fill="#6b3f00">#1</text>
+            </g>
+            <!-- subtle float animation via CSS targetting classes -->
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Signup Modal like page (page2) -->
+    <section id="page2" class="card">
+      <h2>Sign Up</h2>
+      <div class="steps"><div class="dot active"></div><div class="dot"></div><div class="dot"></div></div>
+      <form id="signupForm">
+        <div class="two-col">
+          <input required placeholder="Full name" name="fullname" />
+          <input required placeholder="Parents name" name="parents" />
+        </div>
+        <div class="two-col">
+          <input required placeholder="School name" name="school" />
+          <select name="board" required>
+            <option value="">Select board</option>
+            <option>CBSE</option>
+            <option>ICSE</option>
+            <option>State</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="two-col">
+          <input required placeholder="State" name="state" />
+          <input required placeholder="District" name="district" />
+        </div>
+        <div class="two-col">
+          <input required placeholder="City" name="city" />
+          <input required placeholder="Mobile no. (will be used for OTP)" name="mobile" id="mobileInput" />
+        </div>
+        <div class="two-col">
+          <input placeholder="Hobby" name="hobby" />
+          <input placeholder="Favorite sport" name="sport" />
+        </div>
+        <div style="margin-top:8px">
+          <button type="button" class="btn" id="sendOtp">Send OTP (simulate)</button>
+          <input placeholder="Enter OTP" id="otpField" style="width:160px;margin-left:8px;display:none" />
+        </div>
+        <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" class="btn alt" id="cancelSignup">Cancel</button>
+          <button type="submit" class="btn">Complete Sign Up</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Thanks for registration (page3) -->
+    <section id="page3" class="card">
+      <h2>Thanks for registration!</h2>
+      <p class="small">Your details are saved. Ab thoda aur info chahiye to continue karo.</p>
+      <div class="plant-wrap" style="margin-top:18px">
+        <div class="plant"><div class="sprout"></div></div>
+        <div>
+          <div class="small">Signup successful — a sapling planted virtually 🌱</div>
+          <div style="margin-top:12px">
+            <button class="btn" id="gotoProfile">Continue</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Profile detail continuation (school vs college) page4 -->
+    <section id="page4" class="card">
+      <h2>Tell us about your class / year</h2>
+      <form id="profileForm">
+        <div class="two-col">
+          <label>Are you in School or College?</label>
+          <select name="type" id="eduType"><option>School</option><option>College</option></select>
+          
+          <div id="schoolFields">
+            <input name="className" placeholder="Class (e.g. 9, 10, 11)" />
+          </div>
+          <div id="collegeFields" style="display:none">
+            <input name="year" placeholder="Year (e.g. 2nd)" />
+            <input name="course" placeholder="Course type (e.g. BSc, BA)" />
+          </div>
+        </div>
+        <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px">
+          <button type="button" class="btn alt" id="skipProfile">Skip</button>
+          <button class="btn">Save</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Main Dashboard (quizzes, badges, leaderboard) -->
+    <section id="dashboard" class="card">
+      <div style="display:flex;gap:18px;align-items:center;justify-content:space-between">
+        <div style="display:flex;gap:12px;align-items:center">
+          <img id="userAvatar" src="" class="avatar" onerror="this.style.display='none'" />
+          <div>
+            <div id="userName" style="font-weight:700">Student</div>
+            <div class="small" id="userSchool">—</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <div class="small">Points: <span id="points">0</span></div>
+          <button class="btn" id="playQuiz">Play Quiz</button>
+          <button class="btn alt" id="openSettings">Settings</button>
+        </div>
+      </div>
+
+      <hr style="margin:16px 0" />
+
+      <div style="display:grid;grid-template-columns:1fr 360px;gap:18px">
+        <div>
+          <h3>Play Tasks & Quizzes</h3>
+          <p class="small">Complete tasks, quizzes to earn badges.</p>
+
+          <div id="quizArea"></div>
+        </div>
+
+        <div class="card leaderboard">
+          <h4>Leaderboard</h4>
+          <div id="leaderboardWrap"></div>
+          <h4 style="margin-top:12px">Your Badges</h4>
+          <div class="badges" id="badges"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings / teacher / student area as a simple drawer -->
+    <div id="settingsPanel" class="settings" style="display:none">
+      <div style="display:flex;align-items:center;gap:8px">
+        <strong>Settings</strong>
+        <button id="closeSettings" class="btn alt" style="padding:6px 8px">Close</button>
+      </div>
+      <div style="margin-top:8px">
+        <button id="logoutBtn" class="btn" style="width:100%">Logout</button>
+        <div style="height:10px"></div>
+        <label>Theme</label>
+        <select id="themeSelect" style="width:100%"><option value="light">Light</option><option value="dark">Dark</option></select>
+        <div style="height:10px"></div>
+        <label>Change class/year</label>
+        <input id="changeClass" placeholder="Enter new class or year" />
+        <div style="height:10px"></div>
+        <label>Add question (teacher)</label>
+        <input id="newQ" placeholder="Question text" />
+        <input id="newA1" placeholder="Option A" />
+        <input id="newA2" placeholder="Option B" />
+        <input id="newA3" placeholder="Option C" />
+        <input id="newA4" placeholder="Option D" />
+        <input id="newCorrect" placeholder="Correct option number (1-4)" />
+        <div style="margin-top:8px"><button id="addQuestion" class="btn">Add Question</button></div>
+        <hr />
+        <div><strong>Teacher Panel</strong>
+          <div class="small">Toggle to view student list</div>
+          <div id="studentList"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer>Made for SIH demo • Colors: Royal Blue, White & Sunning Golden</footer>
+  </div>
+
+  <script>
+    // Simple single-page app frontend that stores data in localStorage as a demo 'database'.
+    const pages = {
+      page1: document.getElementById('page1'),
+      page2: document.getElementById('page2'),
+      page3: document.getElementById('page3'),
+      page4: document.getElementById('page4'),
+      dashboard: document.getElementById('dashboard')
+    }
+
+    function show(page){ Object.values(pages).forEach(p=>p.classList.remove('active')); pages[page].classList.add('active') }
+
+    // Theme toggle
+    document.getElementById('toggleTheme').onclick = ()=>document.body.classList.toggle('dark')
+
+    // Open signup/login
+    document.getElementById('openSignup').onclick = ()=> show('page2')
+    document.getElementById('openLogin').onclick = ()=> {
+      const mobile = prompt('Enter mobile to login:')
+      if(!mobile) return
+      const users = JSON.parse(localStorage.getItem('gl_users')||'[]')
+      const found = users.find(u=>u.mobile===mobile)
+      if(found){
+        // ask if school/college new name
+        const ans = confirm('Are you already in the database? Click OK to login and continue.')
+        if(ans){
+          localStorage.setItem('gl_current', JSON.stringify(found))
+          loadDashboard()
+          show('dashboard')
+        }
+      } else alert('Mobile not found. Please sign up.')
+    }
+
+    // Signup form behaviour & OTP simulation
+    document.getElementById('sendOtp').onclick = ()=>{
+      const mobile = document.getElementById('mobileInput').value
+      if(!mobile) return alert('Enter mobile first')
+      const otp = Math.floor(1000 + Math.random()*9000)
+      window._simOtp = otp
+      alert('Simulated OTP: '+otp + '\n(For demo only)')
+      document.getElementById('otpField').style.display='inline-block'
+    }
+
+    document.getElementById('cancelSignup').onclick = ()=> show('page1')
+
+    document.getElementById('signupForm').onsubmit = (e)=>{
+      e.preventDefault()
+      const f = e.target
+      const data = Object.fromEntries(new FormData(f))
+      // check otp
+      const otpVal = document.getElementById('otpField').value
+      if(!window._simOtp || String(window._simOtp)!==String(otpVal)){
+        return alert('Enter correct OTP (use Send OTP to simulate)')
+      }
+      // save user to localStorage
+      const users = JSON.parse(localStorage.getItem('gl_users')||'[]')
+      // if exists by mobile, update
+      const exist = users.find(u=>u.mobile===data.mobile)
+      if(exist) return alert('User exists. Please login.')
+      const user = {id:Date.now(), ...data, points:0, badges:[],photo:'',class:'',type:''}
+      users.push(user)
+      localStorage.setItem('gl_users', JSON.stringify(users))
+      localStorage.setItem('gl_current', JSON.stringify(user))
+      show('page3')
+    }
+
+    document.getElementById('gotoProfile').onclick = ()=> show('page4')
+
+    // profile continuation
+    document.getElementById('eduType').onchange = (e)=>{
+      const val = e.target.value
+      document.getElementById('schoolFields').style.display = val==='School' ? 'block' : 'none'
+      document.getElementById('collegeFields').style.display = val==='College' ? 'block' : 'none'
+    }
+    document.getElementById('profileForm').onsubmit = (e)=>{
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(e.target))
+      const cur = JSON.parse(localStorage.getItem('gl_current')||'null')
+      if(!cur) return alert('No user')
+      cur.type = data.type
+      cur.class = data.className || data.year || ''
+      cur.course = data.course || ''
+      // update in users
+      const users = JSON.parse(localStorage.getItem('gl_users')||'[]')
+      const idx = users.findIndex(u=>u.id===cur.id)
+      if(idx!==-1) users[idx]=cur
+      localStorage.setItem('gl_users', JSON.stringify(users))
+      localStorage.setItem('gl_current', JSON.stringify(cur))
+      loadDashboard()
+      show('dashboard')
+    }
+
+    document.getElementById('skipProfile').onclick = ()=>{ loadDashboard(); show('dashboard') }
+
+    // Dashboard logic
+    const defaultQuestions = [
+      {q:'Which gas is majorly responsible for global warming?', a:['Oxygen','Methane','Nitrogen','Carbon dioxide'], correct:4},
+      {q:'Which of these is a renewable energy source?', a:['Coal','Wind','Solar','Petrol'], correct:3},
+      {q:'What does the 3 R\'s stand for?', a:["Reduce, Reuse, Recycle","Run, Rest, Repeat","Read, Write, Repeat","Return, Reuse, Repair"], correct:1},
+      {q:'Which activity helps reduce carbon footprint?', a:['Using public transport','Using more plastic','Burning leaves','Leaving lights on'], correct:1},
+      {q:'Which layer protects the Earth from UV rays?', a:['Lithosphere','Biosphere','Ozone layer','Hydrosphere'], correct:3},
+      {q:'Composting is helpful because it?', a:['Creates more plastic','Produces organic fertilizer','Increases pollution','Wastes food'], correct:2},
+      {q:'Which is best to save water?', a:['Take long baths','Fix leaking taps','Let taps run','Water lawns unnecessarily'], correct:2},
+      {q:'Which pollutant is associated with acid rain?', a:['Carbon dioxide','Sulphur dioxide','Oxygen','Argon'], correct:2},
+      {q:'Which helps biodiversity?', a:['Deforestation','Habitat conservation','Pollution','Overfishing'], correct:2},
+      {q:'E-waste should be?', a:['Thrown with regular trash','Recycled properly','Burned','Dumped in water'], correct:2}
+    ]
+
+    function getQuestions(){
+      const stored = JSON.parse(localStorage.getItem('gl_questions')||'null')
+      if(stored && stored.length>=10) return stored
+      localStorage.setItem('gl_questions', JSON.stringify(defaultQuestions))
+      return defaultQuestions
+    }
+
+    function loadDashboard(){
+      const cur = JSON.parse(localStorage.getItem('gl_current')||'null')
+      if(!cur) return show('page1')
+      document.getElementById('userName').innerText = cur.fullname || 'Student'
+      document.getElementById('userSchool').innerText = cur.school || ''
+      document.getElementById('points').innerText = cur.points || 0
+      // badges
+      const bwrap = document.getElementById('badges'); bwrap.innerHTML=''
+      (cur.badges||[]).forEach(b=>{const d=document.createElement('div');d.className='badge';d.innerText=b; bwrap.appendChild(d)})
+      // avatar if photo
+      if(cur.photo){ const av=document.getElementById('userAvatar'); av.src=cur.photo; av.style.display='block'}
+      renderLeaderboard()
+      renderStudentList()
+    }
+
+    document.getElementById('playQuiz').onclick = ()=> renderQuiz()
+
+    // Render quiz area
+    function renderQuiz(){
+      const area = document.getElementById('quizArea'); area.innerHTML=''
+      const questions = getQuestions().slice() // copy
+      // randomize order
+      questions.sort(()=>Math.random()-0.5)
+      const q = questions.slice(0,10) // show 10
+      let idx=0, score=0
+      function showQ(){
+        area.innerHTML = ''
+        const box = document.createElement('div')
+        const qobj = q[idx]
+        box.innerHTML = `<div class='question'>${idx+1}. ${qobj.q}</div>`
+        const opts = document.createElement('div'); opts.className='options'
+        qobj.a.forEach((opt,i)=>{
+          const o = document.createElement('div'); o.className='option'; o.innerText=opt
+          o.onclick = ()=>{Array.from(opts.children).forEach(c=>c.classList.remove('selected')); o.classList.add('selected')}
+          opts.appendChild(o)
+        })
+        box.appendChild(opts)
+        const btns = document.createElement('div'); btns.style.marginTop='12px'; btns.style.display='flex'; btns.style.justifyContent='flex-end'; btns.style.gap='8px'
+        const next = document.createElement('button'); next.className='btn'; next.innerText = idx<q.length-1 ? 'Next' : 'Submit'
+        next.onclick = ()=>{
+          const sel = Array.from(opts.children).findIndex(c=>c.classList.contains('selected'))
+          if(sel===-1) return alert('Select an option')
+          if(sel+1===qobj.correct) score+=10
+          idx++
+          if(idx<q.length) showQ()
+          else finish()
+        }
+        btns.appendChild(next); box.appendChild(btns)
+        area.appendChild(box)
+      }
+      function finish(){
+        area.innerHTML = `<div class='card'><h3>Quiz completed</h3><p class='small'>You scored: <strong>${score}</strong></p></div>`
+        // update current user points and badges
+        const cur = JSON.parse(localStorage.getItem('gl_current')||'null')
+        if(cur){ cur.points = (cur.points||0) + score
+          // simple badge logic
+          if(score>=80 && !(cur.badges||[]).includes('Eco Master')) cur.badges.push('Eco Master')
+          if(score>=50 && !(cur.badges||[]).includes('Eco Learner')) cur.badges.push('Eco Learner')
+          // save
+          const users = JSON.parse(localStorage.getItem('gl_users')||'[]')
+          const idxu = users.findIndex(u=>u.id===cur.id)
+          if(idxu!==-1) users[idxu]=cur
+          localStorage.setItem('gl_users', JSON.stringify(users))
+          localStorage.setItem('gl_current', JSON.stringify(cur))
+        }
+        loadDashboard()
+      }
+      showQ()
+    }
+
+    // Leaderboard
+    function renderLeaderboard(){
+      const wrap = document.getElementById('leaderboardWrap'); wrap.innerHTML=''
+      const users = JSON.parse(localStorage.getItem('gl_users')||'[]')
+      users.sort((a,b)=> (b.points||0) - (a.points||0))
+      const table = document.createElement('table')
+      let html = '<tr><th>#</th><th>Name</th><th>School</th><th>Points</th></tr>'
+      users.slice(0,10).forEach((u,i)=> html += `<tr><td>${i+1}</td><td>${u.fullname}</td><td>${u.school||'-'}</td><td>${u.points||0}</td></tr>`)
+      table.innerHTML = html
+      wrap.appendChild(table)
+    }
+
+    // Settings panel
+    document.getElementById('openSettings').onclick = ()=>{document.getElementById('settingsPanel').style.display='block'}
+    document.getElementById('closeSettings').onclick = ()=>{document.getElementById('settingsPanel').style.display='none'}
+
+    document.getElementById('logoutBtn').onclick = ()=>{
+      localStorage.removeItem('gl_current')
+      alert('Logged out')
+      show('page1')
+    }
+
+    document.getElementById('themeSelect').onchange = (e)=>{ if(e.target.value==='dark') document.body.classList.add('dark'); else document.body.classList.remove('dark') }
+
+    document.getElementById('changeClass').onchange = (e)=>{
+      const cur = JSON.parse(localStorage.getItem('gl_current')||'null'); if(!cur) return alert('Login first')
+      cur.class = e.target.value
+      const users = JSON.parse(localStorage.getItem('gl_users')||'[]'); const idx = users.findIndex(u=>u.id===cur.id); if(idx!==-1) users[idx]=cur
+      localStorage.setItem('gl_users', JSON.stringify(users)); localStorage.setItem('gl_current', JSON.stringify(cur)); alert('Class updated')
+      loadDashboard()
+    }
+
+    // Add question (teacher)
+    document.getElementById('addQuestion').onclick = ()=>{
+      const q = document.getElementById('newQ').value.trim(); if(!q) return alert('Add question')
+      const a1=document.getElementById('newA1').value;const a2=document.getElementById('newA2').value;const a3=document.getElementById('newA3').value;const a4=document.getElementById('newA4').value;const correct=document.getElementById('newCorrect').value
+      const arr = [a1,a2,a3,a4]
+      const questions = JSON.parse(localStorage.getItem('gl_questions')||'[]')
+      questions.push({q, a:arr, correct: parseInt(correct)||1})
+      localStorage.setItem('gl_questions', JSON.stringify(questions))
+      alert('Question added. It will appear in future quizzes')
+      // clear
+      ['newQ','newA1','newA2','newA3','newA4','newCorrect'].forEach(id=>document.getElementById(id).value='')
+    }
+
+    // Student list in teacher panel
+    function renderStudentList(){
+      const wrap = document.getElementById('studentList'); wrap.innerHTML=''
+      const users = JSON.parse(localStorage.getItem('gl_users')||'[]')
+      users.forEach(u=>{
+        const d=document.createElement('div'); d.className='small'; d.innerText = `${u.fullname} — ${u.school||'-'} — Points: ${u.points||0}`; wrap.appendChild(d)
+      })
+    }
+
+    // helper to load initial defaults
+    if(!localStorage.getItem('gl_questions')) localStorage.setItem('gl_questions', JSON.stringify(defaultQuestions))
+
+    // when page loads, check if user logged in
+    window.addEventListener('load', ()=>{
+      const cur = JSON.parse(localStorage.getItem('gl_current')||'null')
+      if(cur) { loadDashboard(); show('dashboard') }
+    })
+
+  </script>
+</body>
+</html>
